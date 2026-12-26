@@ -25,9 +25,16 @@ For an internet node specifically (a connection is where your network hands traf
 
 | Kind | Row type | Required columns | Optional (nullable) columns |
 |---|---|---|---|
-| internet, intranet | `InetConnection` | `uplinkInterface`, `subnetDiscoveryMethod`, `subnets`, `backdoorInterfaces` | `gatewayInterface`, `vlan`, `connectionName`, `site` |
-| L3 VPN, adjacent network | `L3VpnConnection` | `uplinkInterface`, `subnetDiscoveryMethod`, `subnets`, `backdoorInterfaces` | `gatewayInterface`, `vrf`, `vlan`, `connectionName` |
+| internet, intranet | `InetConnection` | `uplinkInterface`, `subnetDiscoveryMethod`, `subnets`, `backdoorInterfaces` | `gatewayInterface`, `vlan`, `connectionName`, `site`; `vrf` from 26.12 |
+| L3 VPN, adjacent network | `L3VpnConnection` | `uplinkInterface`, `subnetDiscoveryMethod`, `subnets`, `backdoorInterfaces` | `gatewayInterface`, `vrf`, `vlan`, `connectionName`; `site` from 26.12 |
+| L3 transit network (not released in 26.12; behind `L3_SYNTHETIC_NETWORK_NODE`) | `L3TransitConnection` | as `L3VpnConnection` | as `L3VpnConnection` |
 | L2 VPN | `L2VpnConnection` | `edgeInterface` | `vlan`, `connectionName` |
+| L2 bridge network (26.12, behind `L2_BRIDGE_SYNTHETIC_DEVICE`) | `L2BridgeConnection` | `edgeInterface`, `bridgeName` | `vlan`, `connectionName` |
+| L2 switch network (26.12, behind `L2_SWITCH_SYNTHETIC_DEVICE`) | `L2SwitchConnection` | `edgeInterface`, `vlans` (`{from, to}` ranges) | `nativeVlan`, `connectionName` |
+
+From 26.12 the three L3 row types have the same fields, and Forward accepts rows of any of them (or a record the query builds with those fields)
+for an internet node, an L3 transit network or an adjacent network. The three newer row types exist only in an organization with their org property on (all off by default in 26.12; `fwdctl nqe features`). `fwdctl nqe lint --synthetic` takes the kinds `internet`, `intranet`, `l3vpn`,
+`adjacent-network` and `l2vpn`; the L2 bridge and switch row types are checked by `fwdctl nqe lint` through a `List<RowType>` annotation.
 
 An interface is `{deviceName: String, interfaceName: String}`. `subnetDiscoveryMethod` is one of `SubnetDiscoveryMethod.none`, `.ipRoutes({advertisesDefaultRoute: Bool})`,
 `.bgpRoutes(...)` or `.interfaceAddresses`. `subnets` is a `List<IpSubnet>` and `backdoorInterfaces` a `List<IfaceReference>`; an empty list is written
@@ -44,9 +51,9 @@ Forward accepts the query if its rows have the right type, and reports these onl
 - `vlan: 0`: untagged traffic is `null`, not 0.
 - a `site` with characters other than letters, digits and `. - _`.
 - `subnets: []` with `subnetDiscoveryMethod: none`: there is then nothing to advertise.
-- an adjacent network whose rows set `vrf`.
+- an adjacent network, or (26.12) an internet node, whose rows set `vrf`.
 
-`fwdctl nqe lint --synthetic <kind>` reports the missing and mistyped columns and `vlan: 0`; the others are in the preview below.
+`fwdctl nqe lint --synthetic <kind>` reports the missing and mistyped columns, `vlan: 0` and a `vrf` an adjacent network or internet node rejects; the others are in the preview below.
 
 ## Preview before attaching
 

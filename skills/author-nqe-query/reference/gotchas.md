@@ -9,6 +9,7 @@ Read when a query is slow, returns fewer rows than expected, or fails on a missi
 - Assert on positive content
 - Missing values
 - Reading a union value (a OneOf such as VlanIdOrRange)
+- An IpAddressSet is not a list
 - Time
 - Model facts that trip queries
 
@@ -119,6 +120,30 @@ What does not parse or compile (each reproduced on the live server, and reported
     select {device: device.name, low: low}
 
 The same family: a bare `let x = foreach ...` does not parse, write `let x = (foreach ...)`.
+
+## An IpAddressSet is not a list
+
+Since 26.11 an ACL or NAT entry's addresses are read from `headerMatches.ipv4SrcSet`, `ipv4DstSet`, `ipv6SrcSet` and `ipv6DstSet`, which are an `IpAddressSet`. The older `ipv4Src`, `ipv4Dst`, `ipv6Src` and `ipv6Dst` lists are deprecated: they still run, `fwdctl nqe lint` warns, and Forward's UI warns after a save. **Checked** with `fwdctl nqe lint` and, by a field session, live on one snapshot (the set form and the list form gave the same row keys over 2,254 rows).
+- `foreach x in e.headerMatches.ipv4DstSet` does not compile: a set is not a list.
+- Test containment with `in`, and subtract sets and test with `isEmpty`:
+
+```nqe
+private = ipAddressSet([ipSubnet("10.0.0.0/8"), ipSubnet("172.16.0.0/12"), ipSubnet("192.168.0.0/16")]);
+
+foreach d in network.devices
+foreach e in d.natEntries
+where !isEmpty(e.headerMatches.ipv4DstSet - private)
+select {device: d.name, nat: e.name, dst: e.headerMatches.ipv4DstSet}
+```
+
+```nqe
+foreach d in network.devices
+foreach e in d.aclEntries
+where ipAddress("10.1.2.3") in e.headerMatches.ipv4DstSet
+select {device: d.name, rule: e.name, dst: e.headerMatches.ipv4DstSet}
+```
+
+- A Set column does not render the way the configuration reads: a single address shows without `/32`, and a set computed from "any" minus private space shows as about 70 prefixes. Select the entry's original set next to a computed one, so the reader can see what the rule said.
 
 ## Time
 

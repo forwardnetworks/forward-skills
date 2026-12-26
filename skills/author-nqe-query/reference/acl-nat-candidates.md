@@ -1,6 +1,6 @@
 # Which NAT entries can apply to a security rule (candidates, not proof)
 
-Forward's model has no link between a security rule and a NAT rule (the policy has no NAT field), so it is derived by comparing `device.aclEntries` with `device.natEntries`. The result is a list of candidates: it says a NAT entry could match traffic a rule matches, not that it does. From a field session on PAN-OS (Forward 26.10); `nqe lint --org` passed, and it has not been run by this repository's tests. The egress step is the least checked.
+Forward's model has no link between a security rule and a NAT rule (the policy has no NAT field), so it is derived by comparing `device.aclEntries` with `device.natEntries`. The result is a list of candidates: it says a NAT entry could match traffic a rule matches, not that it does. From a field session on PAN-OS (Forward 26.10); `nqe lint --org` passed, and it has not been run by this repository's tests. It reads the `ipv4SrcSet`/`ipv4DstSet` fields (26.11 and later, on by default; the older `ipv4Src`/`ipv4Dst` lists are deprecated and Forward's UI warns about them). On 26.10, which has no Set fields, wrap the older lists instead: `ipAddressSet(nat.headerMatches.ipv4Src)`. The two forms gave identical results on a 26.11 org (`reference/feature-flags.md`). The egress step is the least checked.
 
 The steps, in order (each narrows the pairs):
 1. Pre-NAT source and destination both overlap. A security rule matches the addresses before NAT.
@@ -15,10 +15,10 @@ ifacesOverlap(a, b) = length(a) == 0 || length(b) == 0 || length(foreach x in a 
 scoreNat(Device: String) =
 foreach device in network.devices
 where device.name == Device
-let nats = (foreach nat in device.natEntries select { nat: nat, srcSet: ipAddressSet(nat.headerMatches.ipv4Src), dstSet: ipAddressSet(nat.headerMatches.ipv4Dst), dnat: length(foreach r in nat.rewrites where length(r.ipv4Dst) > 0 select 1) > 0 })
+let nats = (foreach nat in device.natEntries select { nat: nat, srcSet: nat.headerMatches.ipv4SrcSet, dstSet: nat.headerMatches.ipv4DstSet, dnat: length(foreach r in nat.rewrites where length(r.ipv4Dst) > 0 select 1) > 0 })
 foreach acl in device.aclEntries
-let aSrc = ipAddressSet(acl.headerMatches.ipv4Src)
-let aDst = ipAddressSet(acl.headerMatches.ipv4Dst)
+let aSrc = acl.headerMatches.ipv4SrcSet
+let aDst = acl.headerMatches.ipv4DstSet
 let pairs = (foreach n in nats
   where !isEmpty(intersect(aSrc, n.srcSet)) && !isEmpty(intersect(aDst, n.dstSet))
   let ing = ifacesOverlap(acl.metadataMatches.ingressInterfaces, n.nat.metadataMatches.ingressInterfaces)
