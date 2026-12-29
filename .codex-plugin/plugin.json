@@ -1,6 +1,6 @@
 {
   "name": "forward-skills",
-  "version": "26.12.4",
+  "version": "26.12.6",
   "description": "Experimental, not an official Forward Networks release. Evidence-returning network skills over Forward Networks. Needs the fwdctl binary on PATH.",
   "author": {
     "name": "Forward Networks"
